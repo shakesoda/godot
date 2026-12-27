@@ -472,7 +472,21 @@ void SkyRD::ReflectionData::create_reflection_importance_sample(bool p_use_array
 
 		RD::get_singleton()->draw_command_begin_label("High Quality Filter Radiance");
 		if (p_use_arrays) {
-			copy_effects->octmap_roughness(downsampled_radiance_octmap, layers[p_base_layer].mipmaps[0].view, p_sky_ggx_samples_quality, float(p_base_layer) / (layers.size() - 1.0), downsampled_layer.mipmaps[0].size.x, layers[p_base_layer].mipmaps[0].size.x, uv_border_size);
+			const LocalVector<Layer::Mipmap> &mipmaps = layers[p_base_layer].mipmaps;
+			const float layer_roughness = float(p_base_layer) / (layers.size() - 1.0);
+			// Texels of the full size layer that the GGX lobe spreads over. octmap_roughness() squares the roughness and uses its square as the lobe width.
+			const float lobe_texels = Math::pow(layer_roughness, 4.0f) * mipmaps[0].size.x * 0.5f;
+			// Texels across the lobe that keep the filtered result smooth after it is scaled up.
+			const float min_lobe_texels = 4.0f;
+			uint32_t mipmap = 0;
+			while (mipmap + 1 < mipmaps.size() && lobe_texels / float(2 << mipmap) >= min_lobe_texels) {
+				mipmap++;
+			}
+			copy_effects->octmap_roughness(downsampled_radiance_octmap, mipmaps[mipmap].view, p_sky_ggx_samples_quality, layer_roughness, downsampled_layer.mipmaps[0].size.x, mipmaps[mipmap].size.x, uv_border_size);
+			if (mipmap > 0) {
+				// A roughness of zero copies the source with one bilinear read per texel.
+				copy_effects->octmap_roughness(mipmaps[mipmap].view, mipmaps[0].view, 1, 0.0f, mipmaps[mipmap].size.x, mipmaps[0].size.x, uv_border_size);
+			}
 		} else {
 			copy_effects->octmap_roughness(downsampled_radiance_octmap, layers[0].mipmaps[p_base_layer].view, p_sky_ggx_samples_quality, float(p_base_layer) / (layers[0].mipmaps.size() - 1.0), downsampled_layer.mipmaps[0].size.x, layers[0].mipmaps[p_base_layer].size.x, uv_border_size);
 		}

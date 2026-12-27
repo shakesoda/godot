@@ -54,29 +54,26 @@ public:
 	// to arrive at a unique version for a particular shader.
 	struct ShaderVersion {
 		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS = 0;
-		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_DP = 1;
-		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS = 2;
-		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS_AND_VOXEL_GI = 3;
-		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_MULTIVIEW = 4;
-		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS_MULTIVIEW = 5;
-		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS_AND_VOXEL_GI_MULTIVIEW = 6;
-		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_MATERIAL = 7;
-		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_SDF = 8;
-		constexpr static uint16_t SHADER_VERSION_COLOR_PASS = 9;
+		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS = 1;
+		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS_AND_VOXEL_GI = 2;
+		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_MULTIVIEW = 3;
+		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS_MULTIVIEW = 4;
+		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS_AND_VOXEL_GI_MULTIVIEW = 5;
+		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_MATERIAL = 6;
+		constexpr static uint16_t SHADER_VERSION_DEPTH_PASS_WITH_SDF = 7;
+		constexpr static uint16_t SHADER_VERSION_COLOR_PASS = 8;
 	};
 
 	enum ShaderColorPassFlags {
-		SHADER_COLOR_PASS_FLAG_UBERSHADER = 1 << 0,
-		SHADER_COLOR_PASS_FLAG_SEPARATE_SPECULAR = 1 << 1,
-		SHADER_COLOR_PASS_FLAG_LIGHTMAP = 1 << 2,
-		SHADER_COLOR_PASS_FLAG_MULTIVIEW = 1 << 3,
-		SHADER_COLOR_PASS_FLAG_MOTION_VECTORS = 1 << 4,
-		SHADER_COLOR_PASS_FLAG_COUNT = 1 << 5
+		SHADER_COLOR_PASS_FLAG_SEPARATE_SPECULAR = 1 << 0,
+		SHADER_COLOR_PASS_FLAG_LIGHTMAP = 1 << 1,
+		SHADER_COLOR_PASS_FLAG_MULTIVIEW = 1 << 2,
+		SHADER_COLOR_PASS_FLAG_MOTION_VECTORS = 1 << 3,
+		SHADER_COLOR_PASS_FLAG_COUNT = 1 << 4
 	};
 
 	enum PipelineVersion {
 		PIPELINE_VERSION_DEPTH_PASS,
-		PIPELINE_VERSION_DEPTH_PASS_DP,
 		PIPELINE_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS,
 		PIPELINE_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS_AND_VOXEL_GI,
 		PIPELINE_VERSION_DEPTH_PASS_WITH_MATERIAL,
@@ -130,6 +127,7 @@ public:
 				uint32_t cluster_has_area_light : 1;
 				uint32_t use_lightmap_specular : 1;
 				uint32_t material_feedback : 1;
+				uint32_t use_dual_paraboloid : 1;
 			};
 		};
 
@@ -222,7 +220,7 @@ public:
 
 		RID version;
 
-		static const uint32_t VERTEX_INPUT_MASKS_SIZE = ShaderVersion::SHADER_VERSION_COLOR_PASS * 2 + SHADER_COLOR_PASS_FLAG_COUNT;
+		static const uint32_t VERTEX_INPUT_MASKS_SIZE = ShaderVersion::SHADER_VERSION_COLOR_PASS + SHADER_COLOR_PASS_FLAG_COUNT;
 		std::atomic<uint64_t> vertex_input_masks[VERTEX_INPUT_MASKS_SIZE] = {};
 
 		Vector<ShaderCompiler::GeneratedCode::Texture> texture_uniforms;
@@ -308,11 +306,11 @@ public:
 		virtual bool casts_shadows() const;
 		virtual RenderingServerTypes::ShaderNativeSourceCode get_native_source_code() const;
 		virtual Pair<ShaderRD *, RID> get_native_shader_and_version() const;
-		uint16_t _get_shader_version(PipelineVersion p_pipeline_version, uint32_t p_color_pass_flags, bool p_ubershader) const;
+		uint16_t _get_shader_version(PipelineVersion p_pipeline_version, uint32_t p_color_pass_flags) const;
 		RID _get_shader_variant(uint16_t p_shader_version) const;
 		void _clear_vertex_input_mask_cache();
-		RID get_shader_variant(PipelineVersion p_pipeline_version, uint32_t p_color_pass_flags, bool p_ubershader) const;
-		uint64_t get_vertex_input_mask(PipelineVersion p_pipeline_version, uint32_t p_color_pass_flags, bool p_ubershader);
+		RID get_shader_variant(PipelineVersion p_pipeline_version, uint32_t p_color_pass_flags) const;
+		uint64_t get_vertex_input_mask(PipelineVersion p_pipeline_version, uint32_t p_color_pass_flags);
 		RD::PolygonCullMode get_cull_mode_from_cull_variant(CullVariant p_cull_variant);
 		bool is_valid() const;
 

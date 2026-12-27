@@ -28,51 +28,36 @@ layout(push_constant, std430) uniform DrawCall {
 	uint uv_offset;
 	uint multimesh_motion_vectors_current_offset;
 	uint multimesh_motion_vectors_previous_offset;
-#ifdef UBERSHADER
 	uint sc_packed_0;
 	uint sc_packed_1;
 	uint sc_packed_2;
 	uint uc_packed_0;
-#endif
 }
 draw_call;
 
 /* Specialization Constants */
 
-#ifdef UBERSHADER
-
 #define POLYGON_CULL_DISABLED 0
 #define POLYGON_CULL_FRONT 1
 #define POLYGON_CULL_BACK 2
 
-// Pull the constants from the draw call's push constants.
+layout(constant_id = 0) const uint pso_sc_packed_0 = 0;
+layout(constant_id = 1) const uint pso_sc_packed_1 = 0;
+// The ubershader pipeline reads the constants from the push constants of the draw call.
+// Specialized pipelines read them from the specialization constants above.
+layout(constant_id = 3) const bool pso_ubershader = false;
+
 uint sc_packed_0() {
-	return draw_call.sc_packed_0;
+	return pso_ubershader ? draw_call.sc_packed_0 : pso_sc_packed_0;
 }
 
 uint sc_packed_1() {
-	return draw_call.sc_packed_1;
+	return pso_ubershader ? draw_call.sc_packed_1 : pso_sc_packed_1;
 }
 
 uint uc_cull_mode() {
 	return (draw_call.uc_packed_0 >> 0) & 3U;
 }
-
-#else
-
-// Pull the constants from the pipeline's specialization constants.
-layout(constant_id = 0) const uint pso_sc_packed_0 = 0;
-layout(constant_id = 1) const uint pso_sc_packed_1 = 0;
-
-uint sc_packed_0() {
-	return pso_sc_packed_0;
-}
-
-uint sc_packed_1() {
-	return pso_sc_packed_1;
-}
-
-#endif
 
 bool sc_use_forward_gi() {
 	return ((sc_packed_0() >> 0) & 1U) != 0;
@@ -152,6 +137,10 @@ bool sc_use_lightmap_specular() {
 
 bool sc_material_feedback() {
 	return ((sc_packed_1() >> 7) & 1U) != 0;
+}
+
+bool sc_use_dual_paraboloid() {
+	return ((sc_packed_1() >> 8) & 1U) != 0;
 }
 
 float sc_luminance_multiplier() {

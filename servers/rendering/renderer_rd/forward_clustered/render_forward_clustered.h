@@ -668,7 +668,6 @@ private:
 				uint32_t use_16_bit_shadows : 1;
 				uint32_t use_32_bit_shadows : 1;
 				uint32_t use_shadow_cubemaps : 1;
-				uint32_t use_shadow_dual_paraboloid : 1;
 			};
 		};
 	};

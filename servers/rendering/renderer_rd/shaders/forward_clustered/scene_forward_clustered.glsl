@@ -503,19 +503,21 @@ void vertex_shader(vec3 vertex_input,
 
 #ifdef MODE_DUAL_PARABOLOID
 
-	vertex_interp.z *= scene_data.dual_paraboloid_side;
+	if (sc_use_dual_paraboloid()) {
+		vertex_interp.z *= scene_data.dual_paraboloid_side;
 
-	dp_clip = vertex_interp.z; //this attempts to avoid noise caused by objects sent to the other parabolloid side due to bias
+		dp_clip = vertex_interp.z; //this attempts to avoid noise caused by objects sent to the other parabolloid side due to bias
 
-	//for dual paraboloid shadow mapping, this is the fastest but least correct way, as it curves straight edges
+		//for dual paraboloid shadow mapping, this is the fastest but least correct way, as it curves straight edges
 
-	vec3 vtx = vertex_interp;
-	float distance = length(vtx);
-	vtx = normalize(vtx);
-	vtx.xy /= 1.0 - vtx.z;
-	vtx.z = (distance / scene_data.z_far);
-	vtx.z = vtx.z * 2.0 - 1.0;
-	vertex_interp = vtx;
+		vec3 vtx = vertex_interp;
+		float distance = length(vtx);
+		vtx = normalize(vtx);
+		vtx.xy /= 1.0 - vtx.z;
+		vtx.z = (distance / scene_data.z_far);
+		vtx.z = vtx.z * 2.0 - 1.0;
+		vertex_interp = vtx;
+	}
 
 #endif
 
@@ -888,15 +890,12 @@ void main() {
 //
 // To Early-Z, or Not To Early-Z
 //  - https://therealmjp.github.io/posts/to-earlyz-or-not-to-earlyz/#uavsstorage-texturesstorage-buffers
-#if defined(ALPHA_SCISSOR_USED) || defined(ALPHA_HASH_USED) || defined(ENABLE_CLIP_ALPHA) || defined(UBERSHADER) || defined(DISCARD_USED)
-#define TEXTURE_STREAMING_MAY_DISCARD
-#endif
-
 #if defined(DEPTH_TEST_DISABLED_USED) || defined(DEPTH_DRAW_NEVER_USED) || (defined(TEXTURE_STREAMING_DEPTH_PREPASS) && !defined(DEPTH_DRAW_ALWAYS_USED))
 #define TEXTURE_STREAMING_NO_DEPTH_WRITE
 #endif
 
-#if !defined(DEPTH_USED) && (!defined(TEXTURE_STREAMING_MAY_DISCARD) || (defined(TEXTURE_STREAMING_NO_DEPTH_WRITE) && !defined(STENCIL_WRITE_USED)))
+// The ubershader pipeline may discard fragments to cull faces, so early tests can only be forced when nothing is written.
+#if !defined(DEPTH_USED) && defined(TEXTURE_STREAMING_NO_DEPTH_WRITE) && !defined(STENCIL_WRITE_USED)
 layout(early_fragment_tests) in;
 #endif
 #endif // TEXTURE_STREAMING
@@ -3254,17 +3253,12 @@ void fragment_shader(in SceneData scene_data) {
 }
 
 void main() {
-#ifdef UBERSHADER
-	bool front_facing = gl_FrontFacing;
-	if (uc_cull_mode() == POLYGON_CULL_BACK && !front_facing) {
-		discard;
-	} else if (uc_cull_mode() == POLYGON_CULL_FRONT && front_facing) {
+	if (pso_ubershader && uc_cull_mode() == (gl_FrontFacing ? POLYGON_CULL_FRONT : POLYGON_CULL_BACK)) {
 		discard;
 	}
-#endif
 #ifdef MODE_DUAL_PARABOLOID
 
-	if (dp_clip > 0.0) {
+	if (sc_use_dual_paraboloid() && dp_clip > 0.0) {
 		discard;
 	}
 #endif

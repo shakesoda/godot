@@ -45,9 +45,6 @@ const int num_taps[5] = { 3, 5, 12, 0, 0 };
 #define SSAO_HALOING_REDUCTION_ENABLE_AT_QUALITY_PRESET (1) // to disable simply set to 99 or similar
 #define SSAO_HALOING_REDUCTION_AMOUNT (0.6) // values from 0.0 - 1.0, 1.0 means max weighting (will cause artifacts, 0.8 is more reasonable)
 //
-#define SSAO_NORMAL_BASED_EDGES_ENABLE_AT_QUALITY_PRESET (2) // to disable simply set to 99 or similar
-#define SSAO_NORMAL_BASED_EDGES_DOT_THRESHOLD (0.5) // use 0-0.1 for super-sharp normal-based edges
-//
 #define SSAO_DETAIL_AO_ENABLE_AT_QUALITY_PRESET (1) // whether to use detail; to disable simply set to 99 or similar
 //
 // WARNING: The MIP generation on the C++ side will be enabled on quality preset 2 regardless of
@@ -70,8 +67,7 @@ const int num_taps[5] = { 3, 5, 12, 0, 0 };
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 layout(set = 0, binding = 0) uniform sampler2DArray source_depth_mipmaps;
-layout(rgba8, set = 0, binding = 1) uniform restrict readonly image2D source_normal;
-layout(set = 0, binding = 2) uniform Constants { //get into a lower set
+layout(set = 0, binding = 1) uniform Constants { //get into a lower set
 	vec4 rotation_matrices[20];
 }
 constants;
@@ -161,16 +157,17 @@ vec4 calculate_edges(const float p_center_z, const float p_left_z, const float p
 	return clamp((1.3 - edgesLRTB / (p_center_z * 0.040)), 0.0, 1.0);
 }
 
-vec3 load_normal(ivec2 p_pos) {
-	vec3 encoded_normal = normalize(imageLoad(source_normal, p_pos).xyz * 2.0 - 1.0);
-	encoded_normal.z = -encoded_normal.z;
-	return encoded_normal;
-}
-
-vec3 load_normal(ivec2 p_pos, ivec2 p_offset) {
-	vec3 encoded_normal = normalize(imageLoad(source_normal, p_pos + p_offset).xyz * 2.0 - 1.0);
-	encoded_normal.z = -encoded_normal.z;
-	return encoded_normal;
+// Builds the normal from the nearer neighbor on each axis, so that it stays on the surface of the center pixel at depth edges.
+vec3 normal_from_depth(vec3 p_center, vec2 p_pixel_size, float p_left_z, float p_right_z, float p_top_z, float p_bottom_z) {
+	vec3 view_dir = vec3(p_center.xy / p_center.z, 1.0);
+	float dz_left = p_center.z - p_left_z;
+	float dz_right = p_right_z - p_center.z;
+	float dz_top = p_center.z - p_top_z;
+	float dz_bottom = p_bottom_z - p_center.z;
+	vec3 dx = vec3(p_pixel_size.x, 0.0, 0.0) + view_dir * (abs(dz_left) < abs(dz_right) ? dz_left : dz_right);
+	vec3 dy = vec3(0.0, p_pixel_size.y, 0.0) + view_dir * (abs(dz_top) < abs(dz_bottom) ? dz_top : dz_bottom);
+	vec3 normal = normalize(cross(dx, dy));
+	return dot(normal, p_center) > 0.0 ? -normal : normal;
 }
 
 // all vectors in viewspace
@@ -266,11 +263,8 @@ void generate_SSAO_shadows_internal(out float r_shadow_term, out vec4 r_edges, o
 	vec2 normalized_screen_pos = pos_rounded * params.half_screen_pixel_size + params.half_screen_pixel_size_x025;
 	vec3 pix_center_pos = NDC_to_view_space(normalized_screen_pos, pix_z);
 
-	// Load this pixel's viewspace normal
-	uvec2 full_res_coord = upos * 2 * params.size_multiplier + params.pass_coord_offset.xy;
-	vec3 pixel_normal = load_normal(ivec2(full_res_coord));
-
 	const vec2 pixel_size_at_center = NDC_to_view_space(normalized_screen_pos.xy + params.half_screen_pixel_size, pix_center_pos.z).xy - pix_center_pos.xy;
+	vec3 pixel_normal = normal_from_depth(pix_center_pos, pixel_size_at_center, pix_left_z, pix_right_z, pix_top_z, pix_bottom_z);
 
 	float pixel_lookup_radius;
 	float fallof_sq;
@@ -334,24 +328,6 @@ void generate_SSAO_shadows_internal(out float r_shadow_term, out vec4 r_edges, o
 
 			obscurance_sum += params.detail_intensity * dot(additional_obscurance, edgesLRTB);
 		}
-	}
-
-	// Sharp normals also create edges - but this adds to the cost as well
-	if (!p_adaptive_base && (p_quality_level >= SSAO_NORMAL_BASED_EDGES_ENABLE_AT_QUALITY_PRESET)) {
-		vec3 neighbour_normal_left = load_normal(ivec2(full_res_coord), ivec2(-2, 0));
-		vec3 neighbour_normal_right = load_normal(ivec2(full_res_coord), ivec2(2, 0));
-		vec3 neighbour_normal_top = load_normal(ivec2(full_res_coord), ivec2(0, -2));
-		vec3 neighbour_normal_bottom = load_normal(ivec2(full_res_coord), ivec2(0, 2));
-
-		const float dot_threshold = SSAO_NORMAL_BASED_EDGES_DOT_THRESHOLD;
-
-		vec4 normal_edgesLRTB;
-		normal_edgesLRTB.x = clamp((dot(pixel_normal, neighbour_normal_left) + dot_threshold), 0.0, 1.0);
-		normal_edgesLRTB.y = clamp((dot(pixel_normal, neighbour_normal_right) + dot_threshold), 0.0, 1.0);
-		normal_edgesLRTB.z = clamp((dot(pixel_normal, neighbour_normal_top) + dot_threshold), 0.0, 1.0);
-		normal_edgesLRTB.w = clamp((dot(pixel_normal, neighbour_normal_bottom) + dot_threshold), 0.0, 1.0);
-
-		edgesLRTB *= normal_edgesLRTB;
 	}
 
 	const float global_mip_offset = SSAO_DEPTH_MIPS_GLOBAL_OFFSET;

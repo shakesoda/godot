@@ -1015,7 +1015,7 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 
 			if ((shader_data->uses_time || shader_data->uses_position) && sky->radiance_size == Sky::REAL_TIME_SIZE) {
 				sky_mode = RSE::SKY_MODE_REALTIME;
-			} else if (shader_data->uses_light || sun_scatter_enabled || shader_data->ubo_size > 0) {
+			} else if (shader_data->uses_time || shader_data->uses_position || shader_data->uses_light || sun_scatter_enabled || shader_data->ubo_size > 0) {
 				sky_mode = RSE::SKY_MODE_INCREMENTAL;
 			} else {
 				sky_mode = RSE::SKY_MODE_QUALITY;
@@ -1028,6 +1028,10 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 				sky->reflection.clear_reflection_data();
 			}
 		} else {
+			if (sky_mode == RSE::SKY_MODE_QUALITY && shader_data->uses_time) {
+				// Quality mode filters every roughness layer in one frame, which an animated sky would repeat for each update.
+				sky_mode = RSE::SKY_MODE_INCREMENTAL;
+			}
 			sky->internal_mode = sky_mode;
 		}
 
@@ -1037,9 +1041,13 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 			update_dirty_skys();
 		}
 
-		if (shader_data->uses_time && p_render_data->scene_data->time - sky->prev_time > 0.00001) {
-			sky->prev_time = p_render_data->scene_data->time;
-			sky->reflection.dirty = true;
+		if (shader_data->uses_time) {
+			// Seconds between radiance updates that are caused by TIME. The visible sky still animates every frame.
+			const double time_update_interval = sky->internal_mode == RSE::SKY_MODE_REALTIME ? 0.00001 : 0.5;
+			if (Math::abs(p_render_data->scene_data->time - sky->prev_time) > time_update_interval) {
+				sky->prev_time = p_render_data->scene_data->time;
+				sky->reflection.dirty = true;
+			}
 			RenderingServerDefault::redraw_request();
 		}
 

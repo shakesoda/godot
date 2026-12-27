@@ -645,9 +645,10 @@ void SceneShaderForwardClustered::init(const String p_defines) {
 	depth_prepass_enabled = GLOBAL_GET("rendering/driver/depth_prepass/enable");
 
 	{
+		const String precision_define = RD::get_singleton()->has_feature(RD::SUPPORTS_HALF_FLOAT) ? "\n#define EXPLICIT_FP16\n" : "";
 		Vector<ShaderRD::VariantDefine> shader_versions;
 		for (uint32_t ubershader = 0; ubershader < 2; ubershader++) {
-			const String base_define = ubershader ? "\n#define UBERSHADER\n" : "";
+			const String base_define = precision_define + (ubershader ? "\n#define UBERSHADER\n" : "");
 			shader_versions.push_back(ShaderRD::VariantDefine(SHADER_GROUP_BASE, base_define + "\n#define MODE_RENDER_DEPTH\n", true)); // SHADER_VERSION_DEPTH_PASS
 			shader_versions.push_back(ShaderRD::VariantDefine(SHADER_GROUP_BASE, base_define + "\n#define MODE_RENDER_DEPTH\n#define MODE_DUAL_PARABOLOID\n", true)); // SHADER_VERSION_DEPTH_PASS_DP
 			shader_versions.push_back(ShaderRD::VariantDefine(SHADER_GROUP_BASE, base_define + "\n#define MODE_RENDER_DEPTH\n#define MODE_RENDER_NORMAL_ROUGHNESS\n", true)); // SHADER_VERSION_DEPTH_PASS_WITH_NORMAL_AND_ROUGHNESS
@@ -668,7 +669,7 @@ void SceneShaderForwardClustered::init(const String p_defines) {
 		};
 
 		for (int i = 0; i < SHADER_COLOR_PASS_FLAG_COUNT; i++) {
-			String version = "";
+			String version = precision_define;
 			for (int j = 0; (1 << j) < SHADER_COLOR_PASS_FLAG_COUNT; j += 1) {
 				if ((1 << j) & i) {
 					version += color_pass_flags[j];
@@ -718,8 +719,8 @@ void SceneShaderForwardClustered::init(const String p_defines) {
 
 		actions.renames["VERTEX"] = "vertex";
 		actions.renames["NORMAL"] = "normal_highp";
-		actions.renames["TANGENT"] = "tangent";
-		actions.renames["BINORMAL"] = "binormal";
+		actions.renames["TANGENT"] = "tangent_highp";
+		actions.renames["BINORMAL"] = "binormal_highp";
 		actions.renames["POSITION"] = "position";
 		actions.renames["UV"] = "uv_interp";
 		actions.renames["STREAMING_LOD"] = "streaming_lod";
@@ -730,9 +731,9 @@ void SceneShaderForwardClustered::init(const String p_defines) {
 		actions.renames["VERTEX_ID"] = "VERTEX_INDEX";
 		actions.renames["Z_CLIP_SCALE"] = "z_clip_scale";
 
-		actions.renames["ALPHA_SCISSOR_THRESHOLD"] = "alpha_scissor_threshold";
-		actions.renames["ALPHA_HASH_SCALE"] = "alpha_hash_scale";
-		actions.renames["ALPHA_ANTIALIASING_EDGE"] = "alpha_antialiasing_edge";
+		actions.renames["ALPHA_SCISSOR_THRESHOLD"] = "alpha_scissor_threshold_highp";
+		actions.renames["ALPHA_HASH_SCALE"] = "alpha_hash_scale_highp";
+		actions.renames["ALPHA_ANTIALIASING_EDGE"] = "alpha_antialiasing_edge_highp";
 		actions.renames["ALPHA_TEXTURE_COORDINATE"] = "alpha_texture_coordinate";
 
 		//builtins
@@ -749,36 +750,36 @@ void SceneShaderForwardClustered::init(const String p_defines) {
 
 		actions.renames["FRAGCOORD"] = "gl_FragCoord";
 		actions.renames["FRONT_FACING"] = "gl_FrontFacing";
-		actions.renames["NORMAL_MAP"] = "normal_map";
-		actions.renames["NORMAL_MAP_DEPTH"] = "normal_map_depth";
-		actions.renames["BENT_NORMAL_MAP"] = "bent_normal_map";
+		actions.renames["NORMAL_MAP"] = "normal_map_highp";
+		actions.renames["NORMAL_MAP_DEPTH"] = "normal_map_depth_highp";
+		actions.renames["BENT_NORMAL_MAP"] = "bent_normal_map_highp";
 		actions.renames["ALBEDO"] = "albedo_highp";
 		actions.renames["ALPHA"] = "alpha_highp";
-		actions.renames["PREMUL_ALPHA_FACTOR"] = "premul_alpha";
+		actions.renames["PREMUL_ALPHA_FACTOR"] = "premul_alpha_highp";
 		actions.renames["METALLIC"] = "metallic_highp";
-		actions.renames["SPECULAR"] = "specular";
+		actions.renames["SPECULAR"] = "specular_highp";
 		actions.renames["ROUGHNESS"] = "roughness_highp";
-		actions.renames["RIM"] = "rim";
-		actions.renames["RIM_TINT"] = "rim_tint";
-		actions.renames["CLEARCOAT"] = "clearcoat";
-		actions.renames["CLEARCOAT_ROUGHNESS"] = "clearcoat_roughness";
-		actions.renames["ANISOTROPY"] = "anisotropy";
-		actions.renames["ANISOTROPY_FLOW"] = "anisotropy_flow";
-		actions.renames["SSS_STRENGTH"] = "sss_strength";
-		actions.renames["SSS_TRANSMITTANCE_COLOR"] = "transmittance_color";
-		actions.renames["SSS_TRANSMITTANCE_DEPTH"] = "transmittance_depth";
-		actions.renames["SSS_TRANSMITTANCE_BOOST"] = "transmittance_boost";
-		actions.renames["BACKLIGHT"] = "backlight";
-		actions.renames["AO"] = "ao";
-		actions.renames["AO_LIGHT_AFFECT"] = "ao_light_affect";
-		actions.renames["EMISSION"] = "emission";
+		actions.renames["RIM"] = "rim_highp";
+		actions.renames["RIM_TINT"] = "rim_tint_highp";
+		actions.renames["CLEARCOAT"] = "clearcoat_highp";
+		actions.renames["CLEARCOAT_ROUGHNESS"] = "clearcoat_roughness_highp";
+		actions.renames["ANISOTROPY"] = "anisotropy_highp";
+		actions.renames["ANISOTROPY_FLOW"] = "anisotropy_flow_highp";
+		actions.renames["SSS_STRENGTH"] = "sss_strength_highp";
+		actions.renames["SSS_TRANSMITTANCE_COLOR"] = "transmittance_color_highp";
+		actions.renames["SSS_TRANSMITTANCE_DEPTH"] = "transmittance_depth_highp";
+		actions.renames["SSS_TRANSMITTANCE_BOOST"] = "transmittance_boost_highp";
+		actions.renames["BACKLIGHT"] = "backlight_highp";
+		actions.renames["AO"] = "ao_highp";
+		actions.renames["AO_LIGHT_AFFECT"] = "ao_light_affect_highp";
+		actions.renames["EMISSION"] = "emission_highp";
 		actions.renames["POINT_COORD"] = "point_coord";
 		actions.renames["INSTANCE_CUSTOM"] = "instance_custom";
 		actions.renames["SCREEN_UV"] = "screen_uv";
 		actions.renames["DEPTH"] = "gl_FragDepth";
-		actions.renames["FOG"] = "fog";
-		actions.renames["RADIANCE"] = "custom_radiance";
-		actions.renames["IRRADIANCE"] = "custom_irradiance";
+		actions.renames["FOG"] = "fog_highp";
+		actions.renames["RADIANCE"] = "custom_radiance_highp";
+		actions.renames["IRRADIANCE"] = "custom_irradiance_highp";
 		actions.renames["BONE_INDICES"] = "bone_attrib";
 		actions.renames["BONE_WEIGHTS"] = "weight_attrib";
 		actions.renames["CUSTOM0"] = "custom0_attrib";

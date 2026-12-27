@@ -232,11 +232,10 @@ Error AudioDriverCoreAudio::init() {
 	}
 
 	if (GLOBAL_GET("audio/driver/enable_input")) {
-		Error input_err = init_input_device();
-		if (input_err != OK) {
+		// Without a usable input device, such as on a Mac with no microphone, the output still works.
+		if (init_input_device() != OK) {
+			WARN_PRINT("CoreAudio: no input device could be opened, audio input is disabled.");
 			finish_input_device();
-			_release_output_unit();
-			return input_err;
 		}
 	}
 	return OK;

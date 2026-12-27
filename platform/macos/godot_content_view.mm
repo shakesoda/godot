@@ -34,6 +34,7 @@
 #import "godot_window.h"
 #import "key_mapping_macos.h"
 
+#include "core/config/engine.h"
 #include "core/input/input.h"
 #include "core/input/input_event.h"
 #include "core/os/keyboard.h"
@@ -438,7 +439,8 @@
 		DisplayServerMacOS::WindowData &wd = ds->get_window(window_id);
 		wd.edge = DisplayServerEnums::WINDOW_EDGE_MAX;
 	}
-	if (([event modifierFlags] & NSEventModifierFlagControl)) {
+	// The editor treats Control and a click as a right click. Games receive the left click, since Control is often bound to an action.
+	if (Engine::get_singleton()->is_editor_hint() && ([event modifierFlags] & NSEventModifierFlagControl)) {
 		mouse_down_control = true;
 		[self processMouseEvent:event index:MouseButton::RIGHT pressed:true outofstream:false];
 	} else {

@@ -1794,7 +1794,7 @@ bool LightStorage::reflection_probe_instance_begin_render(RID p_instance, RID p_
 		}
 		atlas->reflections.resize(atlas->count);
 		for (int i = 0; i < atlas->count; i++) {
-			atlas->reflections.write[i].data.update_reflection_data(atlas->reflection_texture_size, mipmaps, false, atlas->reflection, i, update_always, RendererSceneRenderRD::get_singleton()->get_sky()->roughness_layers, RendererSceneRenderRD::get_singleton()->_render_buffers_get_preferred_color_format(), atlas->uv_border_size);
+			atlas->reflections.write[i].data.update_reflection_data(atlas->reflection_texture_size, mipmaps, false, atlas->reflection, i, update_always, RendererSceneRenderRD::get_singleton()->get_sky()->roughness_layers, get_reflection_probe_color_format(), atlas->uv_border_size);
 		}
 
 		for (int i = 0; i < 6; i++) {
@@ -2066,7 +2066,9 @@ void LightStorage::update_reflection_probe_buffer(RenderDataRD *p_render_data, c
 }
 
 RD::DataFormat LightStorage::get_reflection_probe_color_format() {
-	return RendererSceneRenderRD::get_singleton()->_render_buffers_get_preferred_color_format();
+	// The octmap filters write either RGBA16F or RGB10A2.
+	const RD::DataFormat format = RendererSceneRenderRD::get_singleton()->_render_buffers_get_preferred_color_format();
+	return format == RD::DATA_FORMAT_B10G11R11_UFLOAT_PACK32 ? RD::DATA_FORMAT_R16G16B16A16_SFLOAT : format;
 }
 
 uint32_t LightStorage::get_reflection_probe_color_usage_bits(bool p_storage) {

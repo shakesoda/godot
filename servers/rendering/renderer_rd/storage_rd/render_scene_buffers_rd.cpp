@@ -157,6 +157,7 @@ void RenderSceneBuffersRD::configure(const RenderSceneBuffersConfiguration *p_co
 
 	render_target = p_config->get_render_target();
 	force_hdr = texture_storage->render_target_is_using_hdr(render_target);
+	transparent = texture_storage->render_target_get_transparent(render_target);
 
 	target_size = p_config->get_target_size();
 	internal_size = p_config->get_internal_size();

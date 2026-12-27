@@ -170,6 +170,7 @@ public:
 
 private:
 	virtual void setup_render_buffer_data(Ref<RenderSceneBuffersRD> p_render_buffers) override;
+	virtual RD::DataFormat _render_buffers_get_preferred_color_format() override;
 
 	RID render_base_uniform_set;
 

@@ -1514,7 +1514,7 @@ void RenderForwardClustered::_process_ssr(Ref<RenderSceneBuffersRD> p_render_buf
 
 	RENDER_TIMESTAMP("Process SSR");
 
-	ss_effects->ssr_allocate_buffers(p_render_buffers, rb_data->ss_effects_data.ssr, p_render_buffers->get_base_data_format());
+	ss_effects->ssr_allocate_buffers(p_render_buffers, rb_data->ss_effects_data.ssr, RD::DATA_FORMAT_R16G16B16A16_SFLOAT);
 
 	Projection reprojections[RendererSceneRender::MAX_RENDER_VIEWS];
 
@@ -4644,6 +4644,11 @@ void RenderForwardClustered::_geometry_instance_update(RenderGeometryInstance *p
 	}
 
 	ginstance->dirty_list_element.remove_from_list();
+}
+
+RD::DataFormat RenderForwardClustered::_render_buffers_get_preferred_color_format() {
+	static const bool packed = GLOBAL_GET("rendering/renderer/packed_float_color_buffer");
+	return packed ? RD::DATA_FORMAT_B10G11R11_UFLOAT_PACK32 : RD::DATA_FORMAT_R16G16B16A16_SFLOAT;
 }
 
 static RD::FramebufferFormatID _get_color_framebuffer_format_for_pipeline(RD::DataFormat p_color_format, bool p_can_be_storage, RD::TextureSamples p_samples, bool p_specular, bool p_velocity, uint32_t p_view_count) {

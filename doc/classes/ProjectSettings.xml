@@ -3332,6 +3332,9 @@
 		<member name="rendering/reflections/specular_occlusion/enabled" type="bool" setter="" getter="" default="true">
 			If [code]true[/code], reduces reflections based on ambient light.
 		</member>
+		<member name="rendering/renderer/packed_float_color_buffer" type="bool" setter="" getter="" default="false">
+			If [code]true[/code], the Forward+ renderer stores the 3D scene's color in a 32-bit packed float format, which halves the memory traffic of the color buffer. The format has no alpha channel, so depth of field and subsurface scattering do not work with it. Viewports with a transparent background or HDR 2D keep the 64-bit format.
+		</member>
 		<member name="rendering/renderer/rendering_method" type="String" setter="" getter="" default="&quot;forward_plus&quot;">
 			Sets the renderer that will be used by the project. Options are:
 			[b]forward_plus[/b] (Forward+): High-end renderer designed for desktop devices. Has a higher base overhead, but scales well with complex scenes. Not suitable for older devices or mobile.
